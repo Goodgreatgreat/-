@@ -732,6 +732,21 @@
 
   /* ---------- Flexible half-hour planner ---------- */
   .planner-section{margin-top:22px;}
+  .planner-section{touch-action:manipulation;}
+  .planner-section .planner-resize-handle{touch-action:none;}
+  .planner-section.is-resizing .planner-selection{visibility:hidden;}
+  .planner-selection-note{flex:1 0 100%;font-size:11px;line-height:1.5;color:var(--ink-soft);}
+  .planner-selection button[aria-pressed="true"]{background:var(--primary);color:#fff;}
+  .planner-selection{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;background:#FFF0F6;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;}
+  .planner-selection[hidden]{display:none;}
+  .planner-selection strong{flex:1 0 100%;font-size:12px;overflow-wrap:anywhere;}
+  .planner-selection button{min-height:44px;touch-action:manipulation;}
+  .planner-resize-status{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;z-index:130;background:#6D344E;color:#fff;padding:10px 14px;border-radius:12px;font-size:12px;pointer-events:none;box-shadow:0 5px 20px #0003;}
+  .planner-resize-status[hidden]{display:none;}
+  .planner-chip,.planner-mini-btn{min-height:44px;}
+  @media (pointer:coarse){
+    .planner-range select, #plannerMiscModalOverlay input, #plannerCategoryModalOverlay input, #plannerCategoryModalOverlay select{font-size:16px;min-height:44px;}
+  }
   .planner-card{
     background:rgba(255,255,255,.94);
     border:1px solid var(--line);
@@ -753,6 +768,11 @@
   }
   .planner-heading .sub,.planner-palette-head .sub{font-size:11.5px;color:var(--ink-soft);}
   .planner-date{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--primary-dark);}
+  .planner-days{display:flex;gap:8px;margin:0 0 8px;}
+  .planner-days button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#FFF7FA;color:var(--ink-soft);font:700 14px 'Noto Sans TC',sans-serif;cursor:pointer;}
+  .planner-days button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .planner-day-note{font-size:11px;line-height:1.5;color:var(--ink-soft);margin-bottom:12px;}
+  #plannerCopyTodayBtn[hidden]{display:none;}
   .planner-range{
     display:flex;
     align-items:flex-end;
@@ -877,7 +897,7 @@
     border:2px solid rgba(255,255,255,.84);
     border-radius:10px;
     color:#fff;
-    padding:7px 34px 13px 10px;
+    padding:4px 54px 4px 10px;
     overflow:hidden;
     cursor:pointer;
     box-shadow:0 7px 14px -10px rgba(74,42,56,.9);
@@ -901,15 +921,22 @@
   }
   .planner-resize-handle{
     position:absolute;
-    left:34%;
-    right:34%;
-    bottom:3px;
-    height:7px;
-    border-bottom:3px solid rgba(255,255,255,.82);
-    border-radius:4px;
+    right:0;
+    bottom:0;
+    width:44px;
+    height:44px;
+    max-height:100%;
+    border:0;
+    border-left:1px solid rgba(255,255,255,.5);
+    border-radius:0;
+    background:rgba(255,255,255,.22);
+    color:#fff;
+    font-size:22px;
     cursor:ns-resize;
     touch-action:none;
   }
+  .planner-block .planner-resize-handle{visibility:hidden;}
+  .planner-block.selected .planner-resize-handle{visibility:visible;}
   .planner-now-line{
     position:absolute;
     left:68px;
@@ -993,7 +1020,7 @@
       display:flex;
       position:fixed;
       right:14px;
-      bottom:16px;
+      bottom:calc(16px + env(safe-area-inset-bottom, 0px));
       z-index:120;
       align-items:center;
       justify-content:center;
@@ -1014,6 +1041,7 @@
     .planner-section:not(.mobile-editing) .planner-tools,
     .planner-section:not(.mobile-editing) .planner-palette-head,
     .planner-section:not(.mobile-editing) .planner-palette,
+    .planner-section:not(.mobile-editing) .planner-selection,
     .planner-section:not(.mobile-editing) .planner-hint{display:none;}
     .planner-section:not(.mobile-editing) .planner-scroll{max-height:276px;}
     .planner-section:not(.mobile-editing) .planner-card{padding-bottom:10px;}
@@ -1021,6 +1049,9 @@
     .planner-section:not(.mobile-editing) .planner-block-delete,
     .planner-section:not(.mobile-editing) .planner-resize-handle{display:none;}
     .planner-section.mobile-editing .planner-scroll{max-height:70vh;}
+    .planner-section.mobile-editing .planner-selection{position:fixed;bottom:calc(72px + env(safe-area-inset-bottom, 0px));left:12px;right:12px;z-index:119;box-shadow:0 8px 30px #0002;}
+    .planner-section.mobile-editing .planner-selection button{flex:1 1 25%;}
+    body.planner-editing{padding-bottom:260px;}
   }
 </style>
 </head>
@@ -1080,10 +1111,15 @@
       <div class="planner-heading">
         <div>
           <h2 id="plannerTitle">🧩 今日色塊時間計劃表</h2>
-          <div class="sub">只做今日安排，與簽到、獎勵金及里程碑完全分開</div>
+          <div class="sub">可安排今天與明天，與簽到、獎勵金及里程碑完全分開</div>
         </div>
         <div class="planner-date" id="plannerDateLabel"></div>
       </div>
+      <div class="planner-days" role="group" aria-label="切換時間表日期">
+        <button id="plannerTodayBtn" aria-pressed="true">今天</button>
+        <button id="plannerTomorrowBtn" aria-pressed="false">明天</button>
+      </div>
+      <div class="planner-day-note" id="plannerDayNote">每天凌晨 4 點換日，預排的明天會自動接成今天。</div>
 
       <div class="planner-range">
         <label>開始時間<select id="plannerStartSelect"></select></label>
@@ -1093,7 +1129,9 @@
 
       <div class="planner-tools">
         <button class="planner-mini-btn" id="plannerApplyLastBtn">套用上次配置</button>
+        <button class="planner-mini-btn" id="plannerCopyTodayBtn" hidden>複製今天的安排</button>
         <button class="planner-mini-btn" id="plannerClearBtn">清空今天</button>
+        <button class="planner-mini-btn" id="plannerUndoBtn" disabled>↶ 復原上一步</button>
         <button class="planner-mini-btn" id="plannerManageMiscBtn">管理雜項</button>
         <button class="planner-mini-btn" id="plannerManageCategoriesBtn">管理分類</button>
       </div>
@@ -1103,9 +1141,20 @@
         <span class="sub">可重複安排同一活動</span>
       </div>
       <div class="planner-palette" id="plannerPalette"></div>
-      <div class="planner-hint" id="plannerHint">先點上方一個色塊，再點時間表中的空白時段即可加入。點兩個已排定色塊可交換內容。</div>
+      <div class="planner-hint" id="plannerHint">先選素材，再點空白時段加入。點選已排活動，即可調整長度或交換內容。</div>
+      <div class="planner-selection" id="plannerSelection" hidden>
+        <strong id="plannerSelectionLabel"></strong>
+        <button class="planner-mini-btn" id="plannerShortenBtn">−30 分</button>
+        <button class="planner-mini-btn" id="plannerLengthenBtn">＋30 分</button>
+        <button class="planner-mini-btn" id="plannerSwapBtn" aria-pressed="false">交換內容</button>
+        <button class="planner-mini-btn" id="plannerRemoveSelectedBtn">移除</button>
+        <button class="planner-mini-btn" id="plannerUndoSelectedBtn" disabled>↶ 復原</button>
+        <button class="planner-mini-btn" id="plannerDeselectBtn">完成</button>
+        <span class="planner-selection-note" id="plannerSelectionNote"></span>
+      </div>
       <div class="planner-ratio" id="plannerRatio"></div>
       <div class="planner-scroll" id="plannerScroll">
+        <div class="planner-resize-status" id="plannerResizeStatus" role="status" hidden></div>
         <div class="planner-timeline" id="plannerTimeline"></div>
       </div>
     </div>
@@ -1516,6 +1565,7 @@
   const REMINDER_KEY = 'checkin-passbook-reminder-v1';
   const MONTHLY_STATS_KEY = 'checkin-passbook-monthly-miss-stats';
   const PLANNER_DAY_KEY = 'checkin-passbook-planner-day-v1';
+  const PLANNER_DAYS_KEY = 'checkin-passbook-planner-days-v2';
   const PLANNER_LAST_KEY = 'checkin-passbook-planner-last-v1';
   const PLANNER_MISC_KEY = 'checkin-passbook-planner-misc-v1';
   const PLANNER_CATEGORIES_KEY = 'checkin-passbook-planner-categories-v1';
@@ -1545,6 +1595,12 @@
   let currentRewardImage = '';
   let monthlyMissStats = {};
   let plannerDay = null;
+  let plannerToday = null;
+  let plannerTomorrow = null;
+  let plannerDaySwitching = false;
+  let plannerSaveQueue = Promise.resolve(true);
+  let plannerRolloverTask = null;
+  let plannerUndoByDate = {};
   let plannerLast = null;
   let plannerMisc = [];
   let plannerCategories = [];
@@ -1555,6 +1611,9 @@
   let plannerSelectedBlockId = null;
   let editingPlannerMiscId = null;
   let plannerResizeState = null;
+  let plannerSwapMode = false;
+  let plannerUndoHistory = [];
+  let plannerIgnoreClickUntil = 0;
   let plannerMobileEditing = false;
   let plannerMobileNeedsFocus = true;
 
@@ -2266,7 +2325,22 @@
     }, false);
   }
 
-  async function savePlannerDay(){ return await storageSet(PLANNER_DAY_KEY, JSON.stringify(plannerDay)); }
+  function emptyPlannerDay(date){
+    return { date, start:PLANNER_DEFAULT_START, end:PLANNER_DEFAULT_END, blocks:[] };
+  }
+
+  function syncPlannerActiveDay(){
+    if(plannerDay && plannerToday && plannerDay.date === plannerToday.date) plannerToday = plannerDay;
+    else if(plannerDay && plannerTomorrow && plannerDay.date === plannerTomorrow.date) plannerTomorrow = plannerDay;
+  }
+
+  async function savePlannerDay(){
+    syncPlannerActiveDay();
+    const value = JSON.stringify({ today:plannerToday, tomorrow:plannerTomorrow });
+    // Keep quick edits in order even when the storage provider is asynchronous.
+    plannerSaveQueue = plannerSaveQueue.catch(() => false).then(() => storageSet(PLANNER_DAYS_KEY, value));
+    return await plannerSaveQueue;
+  }
   async function savePlannerLast(){ return await storageSet(PLANNER_LAST_KEY, JSON.stringify(plannerLast)); }
   async function savePlannerMisc(){ return await storageSet(PLANNER_MISC_KEY, JSON.stringify(plannerMisc)); }
   async function savePlannerCategories(){ return await storageSet(PLANNER_CATEGORIES_KEY, JSON.stringify(plannerCategories)); }
@@ -2302,32 +2376,107 @@
       plannerLast = lastRes && lastRes.value ? normalizePlannerConfig(JSON.parse(lastRes.value), false) : null;
     } catch(e){ plannerLast = null; }
 
+    await loadPlannerDays();
+  }
+
+  async function loadPlannerDays(){
+    let saved = null;
     try{
-      const dayRes = await storageGet(PLANNER_DAY_KEY);
-      plannerDay = dayRes && dayRes.value
-        ? normalizePlannerConfig(JSON.parse(dayRes.value), true)
-        : { date:getEffectiveDateStr(new Date()), start:PLANNER_DEFAULT_START, end:PLANNER_DEFAULT_END, blocks:[] };
-    } catch(e){
-      plannerDay = { date:getEffectiveDateStr(new Date()), start:PLANNER_DEFAULT_START, end:PLANNER_DEFAULT_END, blocks:[] };
+      const result = await storageGet(PLANNER_DAYS_KEY);
+      saved = result && result.value ? JSON.parse(result.value) : null;
+    } catch(e){ saved = null; }
+    if(saved && saved.today && saved.today.date){
+      plannerToday = normalizePlannerConfig(saved.today, true);
+      plannerTomorrow = saved.tomorrow && saved.tomorrow.date
+        ? normalizePlannerConfig(saved.tomorrow, true)
+        : emptyPlannerDay(addDaysStr(plannerToday.date, 1));
+    } else {
+      // Import the existing single-day plan without changing its date or content.
+      try{
+        const legacy = await storageGet(PLANNER_DAY_KEY);
+        plannerToday = legacy && legacy.value ? normalizePlannerConfig(JSON.parse(legacy.value), true) : null;
+      } catch(e){ plannerToday = null; }
+      if(!plannerToday) plannerToday = emptyPlannerDay(getEffectiveDateStr(new Date()));
+      plannerTomorrow = emptyPlannerDay(addDaysStr(plannerToday.date, 1));
     }
+    plannerDay = plannerToday;
     const changed = await ensurePlannerEffectiveDay();
     if(!changed) await savePlannerDay();
   }
 
   async function ensurePlannerEffectiveDay(){
-    if(!plannerDay) return false;
+    if(plannerRolloverTask) return await plannerRolloverTask;
+    if(!plannerToday) return false;
     const effectiveToday = getEffectiveDateStr(new Date());
-    if(plannerDay.date === effectiveToday) return false;
-    if(plannerDay.blocks && plannerDay.blocks.length > 0){
-      plannerLast = plannerSnapshot(plannerDay);
-      await savePlannerLast();
-    }
-    plannerDay = { date:effectiveToday, start:PLANNER_DEFAULT_START, end:PLANNER_DEFAULT_END, blocks:[] };
+    if(plannerToday.date === effectiveToday) return false;
+    plannerRolloverTask = rollPlannerDays(effectiveToday);
+    try { return await plannerRolloverTask; }
+    finally { plannerRolloverTask = null; }
+  }
+
+  async function rollPlannerDays(effectiveToday){
+    if(plannerResizeState) await endPlannerResize(null, true);
+    syncPlannerActiveDay();
+    const previous = [plannerToday, plannerTomorrow].filter(Boolean);
+    const lastFinished = previous.filter(day => day.date < effectiveToday && day.blocks.length)
+      .sort((a,b) => b.date.localeCompare(a.date))[0];
+    if(lastFinished) plannerLast = plannerSnapshot(lastFinished);
+    plannerToday = previous.find(day => day.date === effectiveToday) || emptyPlannerDay(effectiveToday);
+    const tomorrowDate = addDaysStr(effectiveToday, 1);
+    plannerTomorrow = previous.find(day => day.date === tomorrowDate) || emptyPlannerDay(tomorrowDate);
+    plannerDay = plannerToday;
+    plannerUndoHistory = [];
+    plannerUndoByDate = {};
+    plannerSwapMode = false;
     plannerSelectedBlockId = null;
+    plannerSelectedSourceKey = null;
     plannerMobileNeedsFocus = true;
+    if(lastFinished) await savePlannerLast();
     await savePlannerDay();
     return true;
   }
+
+  function plannerViewingTomorrow(){ return !!(plannerDay && plannerTomorrow && plannerDay.date === plannerTomorrow.date); }
+  function plannerDayWord(){ return plannerViewingTomorrow() ? '明天' : '今天'; }
+
+  async function switchPlannerDay(tomorrow){
+    if(!plannerReady || plannerDaySwitching) return;
+    plannerDaySwitching = true;
+    try{
+      if(plannerResizeState) await endPlannerResize(null, true);
+      await ensurePlannerEffectiveDay();
+      if(!(await savePlannerDay())){ alert('時間表尚未儲存成功，請稍後再切換日期。'); return; }
+      plannerUndoByDate[plannerDay.date] = plannerUndoHistory;
+      plannerDay = tomorrow ? plannerTomorrow : plannerToday;
+      plannerUndoHistory = plannerUndoByDate[plannerDay.date] || [];
+      plannerSelectedBlockId = null;
+      plannerSelectedSourceKey = null;
+      plannerSwapMode = false;
+      plannerMobileNeedsFocus = true;
+      renderPlanner();
+      const firstStart = plannerDay.blocks.length ? Math.min(...plannerDay.blocks.map(b => b.start)) : plannerDay.start;
+      document.getElementById('plannerScroll').scrollTop = Math.max(0, (firstStart - plannerDay.start) / 30 * PLANNER_SLOT_PX);
+    } finally { plannerDaySwitching = false; }
+  }
+
+  async function copyTodayToTomorrow(){
+    if(!plannerViewingTomorrow() || plannerResizeState || !plannerToday.blocks.length) return;
+    if(plannerDay.blocks.length && !confirm('複製今天的安排會取代明天目前的時間表，確定嗎？')) return;
+    rememberPlannerEdit();
+    const copy = plannerSnapshot(plannerToday);
+    plannerDay.start = copy.start;
+    plannerDay.end = copy.end;
+    plannerDay.blocks = copy.blocks.map(block => ({ ...block, id:uid() }));
+    plannerSelectedBlockId = null;
+    plannerSelectedSourceKey = null;
+    plannerSwapMode = false;
+    renderPlanner();
+    await savePlannerDay();
+  }
+
+  document.getElementById('plannerTodayBtn').addEventListener('click', () => switchPlannerDay(false));
+  document.getElementById('plannerTomorrowBtn').addEventListener('click', () => switchPlannerDay(true));
+  document.getElementById('plannerCopyTodayBtn').addEventListener('click', copyTodayToTomorrow);
 
   function plannerSources(){
     const checkinSources = items.map(it => ({
@@ -2362,9 +2511,10 @@
   function renderPlannerRatio(){
     const wrap = document.getElementById('plannerRatio');
     if(!wrap || !plannerDay) return;
+    const ratioTitle = plannerViewingTomorrow() ? '明日時間安排比例' : '今日時間使用比例';
     const total = plannerDay.blocks.reduce((sum, block) => sum + (Number(block.duration) || 0), 0);
     if(total <= 0){
-      wrap.innerHTML = `<div class="planner-ratio-head"><strong>今日時間使用比例</strong><div class="planner-ratio-meta"><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
+      wrap.innerHTML = `<div class="planner-ratio-head"><strong>${ratioTitle}</strong><div class="planner-ratio-meta"><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
         <div class="planner-ratio-empty">排入色塊後，這裡會自動統計各分類的時間與百分比。</div>`;
       wrap.querySelector('.planner-ratio-manage').addEventListener('click', openPlannerCategoryManager);
       return;
@@ -2381,7 +2531,7 @@
     const includedTotals = Object.entries(totals).filter(([id]) => plannerCategorySettings.includeUncategorized || id !== '__uncategorized__');
     const percentageTotal = includedTotals.reduce((sum, entry) => sum + entry[1], 0);
     if(percentageTotal <= 0){
-      wrap.innerHTML = `<div class="planner-ratio-head"><strong>今日時間使用比例</strong><div class="planner-ratio-meta"><span class="planner-ratio-total">共安排 ${plannerMinutesText(total)}</span><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
+      wrap.innerHTML = `<div class="planner-ratio-head"><strong>${ratioTitle}</strong><div class="planner-ratio-meta"><span class="planner-ratio-total">共安排 ${plannerMinutesText(total)}</span><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
         <div class="planner-ratio-empty">目前排入的 ${plannerMinutesText(uncategorizedMinutes)} 都尚未分類，因此不納入百分比。請替素材選擇分類，或在分類設定中開啟「將未分類納入百分比」。</div>`;
       wrap.querySelector('.planner-ratio-manage').addEventListener('click', openPlannerCategoryManager);
       return;
@@ -2406,9 +2556,9 @@
       <div class="planner-ratio-mini"><span style="width:${row.percent}%"></span></div>
     </div>`).join('');
     const ratioNote = plannerCategorySettings.includeUncategorized
-      ? '百分比以今天已排入的全部色塊時間為 100%，包含未分類；空白時段不計入。'
+      ? `百分比以${plannerDayWord()}已排入的全部色塊時間為 100%，包含未分類；空白時段不計入。`
       : `百分比只計算已分類色塊，共 ${plannerMinutesText(percentageTotal)}${uncategorizedMinutes ? `；另有 ${plannerMinutesText(uncategorizedMinutes)} 未分類時間已排除` : ''}。`;
-    wrap.innerHTML = `<div class="planner-ratio-head"><strong>今日時間使用比例</strong><div class="planner-ratio-meta"><span class="planner-ratio-total">共安排 ${plannerMinutesText(total)}</span><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
+    wrap.innerHTML = `<div class="planner-ratio-head"><strong>${ratioTitle}</strong><div class="planner-ratio-meta"><span class="planner-ratio-total">共安排 ${plannerMinutesText(total)}</span><button class="planner-ratio-manage" type="button">調整分類</button></div></div>
       <div class="planner-ratio-note">${ratioNote}</div>
       <div class="planner-ratio-bar">${bar}</div><div class="planner-ratio-list">${list}</div>`;
     wrap.querySelector('.planner-ratio-manage').addEventListener('click', openPlannerCategoryManager);
@@ -2424,7 +2574,7 @@
 
   function plannerDateText(dateStr){
     const [y,m,d] = dateStr.split('-').map(Number);
-    return `${y}/${m}/${d}・凌晨 4 點重置`;
+    return `${y}/${m}/${d}・凌晨 4 點換日`;
   }
 
   function plannerIsMobile(){
@@ -2444,7 +2594,9 @@
     if(!plannerDay || !plannerIsMobileCompact()) return;
     const scroll = document.getElementById('plannerScroll');
     if(!scroll) return;
-    const desiredStart = plannerCurrentMinute() - 90;
+    const desiredStart = plannerViewingTomorrow()
+      ? (plannerDay.blocks.length ? Math.min(...plannerDay.blocks.map(b => b.start)) : plannerDay.start)
+      : plannerCurrentMinute() - 90;
     const desiredTop = PLANNER_TOP_INSET + ((desiredStart - plannerDay.start) / 30) * PLANNER_SLOT_PX;
     const maxTop = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
     scroll.scrollTop = Math.max(0, Math.min(maxTop, desiredTop));
@@ -2455,6 +2607,7 @@
     const toggle = document.getElementById('plannerMobileToggle');
     if(!section || !toggle) return;
     section.classList.toggle('mobile-editing', plannerIsMobile() && plannerMobileEditing);
+    document.body.classList.toggle('planner-editing', plannerIsMobile() && plannerMobileEditing);
     toggle.textContent = plannerMobileEditing ? '⌄ 收起時間表' : '✎ 編輯時間表';
     toggle.setAttribute('aria-expanded', plannerMobileEditing ? 'true' : 'false');
   }
@@ -2474,6 +2627,7 @@
   }
 
   function renderPlanner(){
+    if(plannerResizeState) return;
     if(!plannerReady || !plannerDay) return;
     const startSelect = document.getElementById('plannerStartSelect');
     const endSelect = document.getElementById('plannerEndSelect');
@@ -2483,16 +2637,30 @@
     if(!startSelect || !endSelect || !palette || !timeline) return;
 
     document.getElementById('plannerDateLabel').textContent = plannerDateText(plannerDay.date);
+    const tomorrow = plannerViewingTomorrow();
+    document.getElementById('plannerTitle').textContent = tomorrow ? '🧩 明日色塊時間計劃表' : '🧩 今日色塊時間計劃表';
+    document.getElementById('plannerTodayBtn').setAttribute('aria-pressed', String(!tomorrow));
+    document.getElementById('plannerTomorrowBtn').setAttribute('aria-pressed', String(tomorrow));
+    document.getElementById('plannerDayNote').textContent = tomorrow
+      ? '正在預排明天；凌晨 4 點換日後，這份安排會自動接成今天。'
+      : '今天與明天各自儲存。每天凌晨 4 點換日，預排內容會自動接續。';
+    document.getElementById('plannerClearBtn').textContent = `清空${plannerDayWord()}`;
+    document.getElementById('plannerCopyTodayBtn').hidden = !tomorrow;
+    document.getElementById('plannerCopyTodayBtn').disabled = !plannerToday || !plannerToday.blocks.length;
     plannerSelectOptions(startSelect, 240, 1410, plannerDay.start);
     plannerSelectOptions(endSelect, 270, 1680, plannerDay.end);
     document.getElementById('plannerApplyLastBtn').disabled = !plannerLast || plannerLast.blocks.length === 0;
+    document.getElementById('plannerUndoBtn').disabled = !plannerUndoHistory.length;
+    document.getElementById('plannerUndoSelectedBtn').disabled = !plannerUndoHistory.length;
 
     const sources = plannerSources();
     if(plannerSelectedSourceKey && !sources.some(s => s.key === plannerSelectedSourceKey)) plannerSelectedSourceKey = null;
+    const oldPaletteScroll = palette.scrollLeft;
     palette.innerHTML = sources.length ? sources.map(s => `
       <button class="planner-chip ${plannerSelectedSourceKey === s.key ? 'selected' : ''}"
         style="background:${s.color}" data-planner-source="${s.key}">${escapeHtml(s.icon)} ${escapeHtml(s.name)}</button>
     `).join('') : '<div class="planner-empty">目前沒有可用素材</div>';
+    palette.scrollLeft = oldPaletteScroll;
 
     const oldScrollTop = scroll.scrollTop;
     const slots = Math.max(1, (plannerDay.end - plannerDay.start) / 30);
@@ -2506,7 +2674,7 @@
       </div>`;
     }
     const currentMinute = plannerCurrentMinute();
-    if(currentMinute >= plannerDay.start && currentMinute <= plannerDay.end){
+    if(!tomorrow && currentMinute >= plannerDay.start && currentMinute <= plannerDay.end){
       const nowTop = PLANNER_TOP_INSET + ((currentMinute - plannerDay.start) / 30) * PLANNER_SLOT_PX;
       html += `<div class="planner-now-line" style="top:${nowTop}px" data-time="${plannerTimeLabel(currentMinute)}" title="現在時間"></div>`;
     }
@@ -2518,8 +2686,7 @@
           data-planner-block="${block.id}" style="top:${top}px;height:${height}px;background:${block.color}">
         <div class="planner-block-name">${escapeHtml(block.icon)} ${escapeHtml(block.name)}</div>
         <div class="planner-block-time">${plannerTimeLabel(block.start)}～${plannerTimeLabel(block.start + block.duration)}</div>
-        <button class="planner-block-delete" data-planner-delete="${block.id}" title="移除這個色塊">×</button>
-        <div class="planner-resize-handle" data-planner-resize="${block.id}" title="上下拉伸，每格 30 分鐘"></div>
+        <button class="planner-resize-handle" data-planner-resize="${block.id}" aria-label="拖曳調整時間長度" title="上下拖曳調整長度">↕</button>
       </div>`;
     });
     timeline.innerHTML = html;
@@ -2530,6 +2697,7 @@
         const key = btn.getAttribute('data-planner-source');
         plannerSelectedSourceKey = plannerSelectedSourceKey === key ? null : key;
         plannerSelectedBlockId = null;
+        plannerSwapMode = false;
         renderPlanner();
       });
     });
@@ -2556,10 +2724,11 @@
       hint.textContent = source ? `已選擇「${source.name}」；現在點一個空白時段即可加入，可連續加入多次。` : '';
     } else if(plannerSelectedBlockId){
       const block = plannerDay.blocks.find(b => b.id === plannerSelectedBlockId);
-      hint.textContent = block ? `已選擇「${block.name}」；再點另一個色塊，兩者會交換內容但保留原時間長度。` : '';
+      hint.textContent = block ? (plannerSwapMode ? `請點另一個活動，與「${block.name}」交換內容；兩段時間長度保持不變。` : `已選擇「${block.name}」；使用 ±30 分，或拖曳色塊右下角 ↕ 調整長度。`) : '';
     } else {
-      hint.textContent = '先點上方一個色塊，再點時間表中的空白時段即可加入。點兩個已排定色塊可交換內容。';
+      hint.textContent = '先選素材，再點空白時段加入。點選已排活動，即可調整長度或交換內容。';
     }
+    renderPlannerSelection();
     renderPlannerRatio();
     syncPlannerMobileMode();
     if(plannerMobileNeedsFocus && plannerIsMobileCompact()){
@@ -2571,7 +2740,7 @@
   }
 
   async function addPlannerBlock(start){
-    if(plannerIsMobileCompact()) return;
+    if(plannerIsMobileCompact() || Date.now() < plannerIgnoreClickUntil) return;
     if(!plannerSelectedSourceKey){
       document.getElementById('plannerHint').textContent = '請先從上方素材區選一個色塊。';
       return;
@@ -2582,6 +2751,7 @@
     }
     const source = plannerSourceByKey(plannerSelectedSourceKey);
     if(!source) return;
+    rememberPlannerEdit();
     plannerDay.blocks.push({
       id:uid(), sourceType:source.sourceType, sourceId:source.sourceId,
       name:source.name, icon:source.icon, color:source.color, start, duration:30
@@ -2590,33 +2760,115 @@
     renderPlanner();
   }
 
+  function plannerMaxDuration(block){
+    const nextStarts = plannerDay.blocks.filter(b => b.id !== block.id && b.start >= block.start + block.duration).map(b => b.start);
+    return Math.max(30, Math.min(plannerDay.end, ...nextStarts) - block.start);
+  }
+
+  function rememberPlannerEdit(){
+    plannerUndoHistory.push(JSON.parse(JSON.stringify(plannerDay)));
+    if(plannerUndoHistory.length > 20) plannerUndoHistory.shift();
+  }
+
+  async function undoPlannerEdit(){
+    if(plannerResizeState || plannerIsMobileCompact()) return;
+    const previous = plannerUndoHistory.pop();
+    if(!previous || previous.date !== plannerDay.date) return;
+    plannerDay = previous;
+    plannerSwapMode = false;
+    if(!plannerDay.blocks.some(b => b.id === plannerSelectedBlockId)) plannerSelectedBlockId = null;
+    renderPlanner();
+    await savePlannerDay();
+  }
+
+  function keepPlannerSelectionVisible(){
+    if(!plannerIsMobile() || !plannerMobileEditing || plannerResizeState) return;
+    const selected = document.querySelector('.planner-block.selected');
+    const panel = document.getElementById('plannerSelection');
+    const scroll = document.getElementById('plannerScroll');
+    if(!selected || panel.hidden) return;
+    const rect = selected.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const visibleBottom = Math.min(window.innerHeight, panelRect.top) - 12;
+    const visibleTop = Math.max(8, scroll.getBoundingClientRect().top);
+    if(rect.top > visibleBottom - 44) scroll.scrollTop += rect.top - visibleBottom + 56;
+    else if(rect.bottom < visibleTop + 40) scroll.scrollTop -= visibleTop + 40 - rect.bottom;
+  }
+
+  function renderPlannerSelection(){
+    const block = plannerDay.blocks.find(b => b.id === plannerSelectedBlockId);
+    const panel = document.getElementById('plannerSelection');
+    const scroll = document.getElementById('plannerScroll');
+    panel.hidden = !block;
+    if(!block){ scroll.style.paddingBottom = '0px'; return; }
+    document.getElementById('plannerSelectionLabel').textContent = `${block.name}｜${plannerTimeLabel(block.start)}～${plannerTimeLabel(block.start + block.duration)}・${plannerMinutesText(block.duration)}`;
+    document.getElementById('plannerShortenBtn').disabled = block.duration <= 30;
+    document.getElementById('plannerLengthenBtn').disabled = block.duration >= plannerMaxDuration(block);
+    const swap = document.getElementById('plannerSwapBtn');
+    swap.disabled = plannerDay.blocks.length < 2;
+    swap.textContent = plannerSwapMode ? '取消交換' : '交換內容';
+    swap.setAttribute('aria-pressed', String(plannerSwapMode));
+    document.getElementById('plannerSelectionNote').textContent = plannerSwapMode
+      ? '點另一個活動以交換內容，時間長度保持不變。'
+      : '點其他活動可切換選取；滑動色塊中央可捲動時間表。';
+    if(plannerIsMobile() && plannerMobileEditing){
+      const rect = panel.getBoundingClientRect();
+      scroll.style.paddingBottom = Math.ceil(rect.height + Math.max(0, window.innerHeight - rect.bottom) + 16) + 'px';
+    } else { scroll.style.paddingBottom = '0px'; }
+  }
+
+  async function adjustPlannerDuration(delta){
+    const block = plannerDay.blocks.find(b => b.id === plannerSelectedBlockId);
+    if(!block || plannerIsMobileCompact() || plannerResizeState) return;
+    const duration = Math.max(30, Math.min(plannerMaxDuration(block), block.duration + delta));
+    if(duration === block.duration) return;
+    rememberPlannerEdit();
+    block.duration = duration;
+    plannerSwapMode = false;
+    renderPlanner();
+    await savePlannerDay();
+  }
+  document.getElementById('plannerShortenBtn').addEventListener('click', () => adjustPlannerDuration(-30));
+  document.getElementById('plannerLengthenBtn').addEventListener('click', () => adjustPlannerDuration(30));
+  document.getElementById('plannerRemoveSelectedBtn').addEventListener('click', () => deletePlannerBlock(plannerSelectedBlockId));
+  document.getElementById('plannerDeselectBtn').addEventListener('click', () => { plannerSelectedBlockId = null; plannerSwapMode = false; renderPlanner(); });
+  document.getElementById('plannerSwapBtn').addEventListener('click', () => { plannerSwapMode = !plannerSwapMode; renderPlanner(); });
+  document.getElementById('plannerUndoBtn').addEventListener('click', undoPlannerEdit);
+  document.getElementById('plannerUndoSelectedBtn').addEventListener('click', undoPlannerEdit);
+
   async function selectPlannerBlock(id){
-    if(plannerIsMobileCompact()) return;
+    if(plannerIsMobileCompact() || Date.now() < plannerIgnoreClickUntil || plannerResizeState) return;
     if(!plannerDay.blocks.some(b => b.id === id)) return;
     plannerSelectedSourceKey = null;
-    if(!plannerSelectedBlockId){
+    if(!plannerSwapMode || !plannerSelectedBlockId){
       plannerSelectedBlockId = id;
+      plannerSwapMode = false;
       renderPlanner();
+      requestAnimationFrame(keepPlannerSelectionVisible);
       return;
     }
     if(plannerSelectedBlockId === id){
-      plannerSelectedBlockId = null;
+      plannerSwapMode = false;
       renderPlanner();
       return;
     }
     const first = plannerDay.blocks.find(b => b.id === plannerSelectedBlockId);
     const second = plannerDay.blocks.find(b => b.id === id);
     if(first && second){
+      rememberPlannerEdit();
       const fields = ['sourceType','sourceId','name','icon','color'];
       fields.forEach(field => { const temp = first[field]; first[field] = second[field]; second[field] = temp; });
       await savePlannerDay();
     }
     plannerSelectedBlockId = null;
+    plannerSwapMode = false;
     renderPlanner();
   }
 
   async function deletePlannerBlock(id){
-    if(plannerIsMobileCompact()) return;
+    if(plannerIsMobileCompact() || plannerResizeState || !plannerDay.blocks.some(b => b.id === id)) return;
+    rememberPlannerEdit();
+    plannerSwapMode = false;
     plannerDay.blocks = plannerDay.blocks.filter(b => b.id !== id);
     if(plannerSelectedBlockId === id) plannerSelectedBlockId = null;
     await savePlannerDay();
@@ -2624,43 +2876,95 @@
   }
 
   function startPlannerResize(id, e){
-    if(plannerIsMobileCompact()) return;
+    if(plannerIsMobileCompact() || plannerResizeState || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const block = plannerDay.blocks.find(b => b.id === id);
     if(!block) return;
     e.preventDefault();
-    const nextStarts = plannerDay.blocks.filter(b => b.id !== id && b.start >= block.start + block.duration).map(b => b.start);
-    const maxEnd = Math.min(plannerDay.end, nextStarts.length ? Math.min(...nextStarts) : plannerDay.end);
+    const scroll = document.getElementById('plannerScroll');
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
     plannerResizeState = {
       id, startY:e.clientY, initialDuration:block.duration,
-      maxDuration:Math.max(30, maxEnd - block.start), previewDuration:block.duration,
-      element:e.target.closest('.planner-block')
+      maxDuration:plannerMaxDuration(block), previewDuration:block.duration,
+      element:handle.closest('.planner-block'), handle, pointerId:e.pointerId,
+      scroll, initialScroll:scroll.scrollTop, lastY:e.clientY
     };
-    document.addEventListener('pointermove', movePlannerResize);
+    plannerResizeState.active = false;
+    plannerResizeState.lastFrame = performance.now();
+    plannerSelectedBlockId = id;
+    plannerSelectedSourceKey = null;
+    plannerSwapMode = false;
+    document.addEventListener('pointermove', movePlannerResize, {passive:false});
     document.addEventListener('pointerup', endPlannerResize);
+    document.addEventListener('pointercancel', cancelPlannerResize);
+    handle.addEventListener('lostpointercapture', cancelPlannerResize);
+    plannerResizeState.frame = requestAnimationFrame(scrollPlannerResize);
   }
 
   function movePlannerResize(e){
-    if(!plannerResizeState) return;
+    if(!plannerResizeState || e.pointerId !== plannerResizeState.pointerId) return;
     e.preventDefault();
-    const deltaSlots = Math.round((e.clientY - plannerResizeState.startY) / PLANNER_SLOT_PX);
+    plannerResizeState.lastY = e.clientY;
+    if(!plannerResizeState.active && Math.abs(e.clientY - plannerResizeState.startY) >= 8){
+      plannerResizeState.active = true;
+      document.getElementById('plannerResizeStatus').hidden = false;
+      document.querySelector('.planner-section').classList.add('is-resizing');
+    }
+    if(!plannerResizeState.active) return;
+    updatePlannerResizePreview();
+  }
+
+  function scrollPlannerResize(timestamp){
+    const state = plannerResizeState;
+    if(!state) return;
+    const step = Math.min(32, Math.max(0, timestamp - state.lastFrame)) * 0.22;
+    state.lastFrame = timestamp;
+    if(state.active){
+      const rect = state.scroll.getBoundingClientRect();
+      const bottom = Math.min(rect.bottom, window.innerHeight - (plannerIsMobile() ? 70 : 12));
+      const top = Math.max(rect.top, 8);
+      if(state.lastY > bottom - 44 && state.previewDuration < state.maxDuration) state.scroll.scrollTop += step;
+      else if(state.lastY < top + 44 && state.previewDuration > 30) state.scroll.scrollTop -= step;
+      updatePlannerResizePreview();
+    }
+    state.frame = requestAnimationFrame(scrollPlannerResize);
+  }
+
+  function updatePlannerResizePreview(){
+    const deltaSlots = Math.round((plannerResizeState.lastY - plannerResizeState.startY + plannerResizeState.scroll.scrollTop - plannerResizeState.initialScroll) / PLANNER_SLOT_PX);
     plannerResizeState.previewDuration = Math.max(30, Math.min(
       plannerResizeState.maxDuration,
       plannerResizeState.initialDuration + deltaSlots * 30
     ));
     if(plannerResizeState.element){
       plannerResizeState.element.style.height = Math.max(40, (plannerResizeState.previewDuration / 30) * PLANNER_SLOT_PX - 4) + 'px';
+      const block = plannerDay.blocks.find(b => b.id === plannerResizeState.id);
+      const text = `${plannerTimeLabel(block.start)}～${plannerTimeLabel(block.start + plannerResizeState.previewDuration)}・${plannerMinutesText(plannerResizeState.previewDuration)}`;
+      plannerResizeState.element.querySelector('.planner-block-time').textContent = text;
+      document.getElementById('plannerResizeStatus').textContent = text + (plannerResizeState.previewDuration === plannerResizeState.maxDuration ? '（已到下一活動或範圍終點）' : '');
     }
   }
 
-  async function endPlannerResize(){
+  function cancelPlannerResize(e){ endPlannerResize(e, true); }
+
+  async function endPlannerResize(e, cancelled = false){
+    if(!plannerResizeState || (e && e.pointerId !== plannerResizeState.pointerId)) return;
     document.removeEventListener('pointermove', movePlannerResize);
     document.removeEventListener('pointerup', endPlannerResize);
-    if(!plannerResizeState) return;
-    const block = plannerDay.blocks.find(b => b.id === plannerResizeState.id);
-    if(block) block.duration = plannerResizeState.previewDuration;
+    document.removeEventListener('pointercancel', cancelPlannerResize);
+    const state = plannerResizeState;
+    cancelAnimationFrame(state.frame);
+    state.handle.removeEventListener('lostpointercapture', cancelPlannerResize);
+    const block = plannerDay.blocks.find(b => b.id === state.id);
+    const changed = block && !cancelled && state.active && block.duration !== state.previewDuration;
+    if(changed){ rememberPlannerEdit(); block.duration = state.previewDuration; }
     plannerResizeState = null;
-    await savePlannerDay();
+    plannerIgnoreClickUntil = Date.now() + 350;
+    if(state.handle.hasPointerCapture(state.pointerId)) state.handle.releasePointerCapture(state.pointerId);
+    document.getElementById('plannerResizeStatus').hidden = true;
+    document.querySelector('.planner-section').classList.remove('is-resizing');
     renderPlanner();
+    if(changed) await savePlannerDay();
   }
 
   async function applyPlannerRange(){
@@ -2669,6 +2973,8 @@
     if(end <= start){ alert('結束時間必須晚於開始時間'); return; }
     const outside = plannerDay.blocks.filter(b => b.start < start || b.start + b.duration > end);
     if(outside.length && !confirm(`新的時間範圍會移除 ${outside.length} 個範圍外色塊，確定套用嗎？`)) return;
+    rememberPlannerEdit();
+    plannerSwapMode = false;
     plannerDay.start = start;
     plannerDay.end = end;
     plannerDay.blocks = plannerDay.blocks.filter(b => b.start >= start && b.start + b.duration <= end);
@@ -2679,7 +2985,9 @@
 
   async function applyPlannerLast(){
     if(!plannerLast || !plannerLast.blocks.length) return;
-    if(plannerDay.blocks.length && !confirm('套用上次配置會取代今天目前的時間表，確定嗎？')) return;
+    if(plannerDay.blocks.length && !confirm(`套用上次配置會取代${plannerDayWord()}目前的時間表，確定嗎？`)) return;
+    rememberPlannerEdit();
+    plannerSwapMode = false;
     plannerDay.start = plannerLast.start;
     plannerDay.end = plannerLast.end;
     plannerDay.blocks = plannerLast.blocks.map(b => ({ ...b, id:uid() })).map(hydratePlannerBlock);
@@ -2690,7 +2998,9 @@
 
   async function clearPlannerToday(){
     if(!plannerDay.blocks.length) return;
-    if(!confirm('確定清空今天的時間表嗎？雜項素材與上次配置不會被刪除。')) return;
+    if(!confirm(`確定清空${plannerDayWord()}的時間表嗎？另一天的安排、素材與上次配置都會保留。`)) return;
+    rememberPlannerEdit();
+    plannerSwapMode = false;
     plannerDay.blocks = [];
     plannerSelectedBlockId = null;
     await savePlannerDay();
@@ -2735,7 +3045,7 @@
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-misc-delete');
         const misc = plannerMisc.find(m => m.id === id);
-        if(!misc || !confirm(`確定從素材區刪除「${misc.name}」嗎？今天已排入的色塊會保留。`)) return;
+        if(!misc || !confirm(`確定從素材區刪除「${misc.name}」嗎？今天與明天已排入的色塊都會保留。`)) return;
         plannerMisc = plannerMisc.filter(m => m.id !== id);
         if(editingPlannerMiscId === id) resetPlannerMiscForm();
         await savePlannerMisc();
@@ -2866,7 +3176,9 @@
 
   document.getElementById('plannerMobileToggle').addEventListener('click', () => {
     if(!plannerIsMobile()) return;
+    if(plannerResizeState) endPlannerResize(null, true);
     plannerMobileEditing = !plannerMobileEditing;
+    plannerSwapMode = false;
     plannerSelectedSourceKey = null;
     plannerSelectedBlockId = null;
     plannerMobileNeedsFocus = !plannerMobileEditing;
@@ -2877,9 +3189,11 @@
   });
   window.addEventListener('resize', () => {
     syncPlannerMobileMode();
+    if(plannerReady && !plannerResizeState){ renderPlannerSelection(); }
   });
 
   document.addEventListener('visibilitychange', async () => {
+    if(document.visibilityState !== 'visible' && plannerResizeState) await endPlannerResize(null, true);
     if(document.visibilityState === 'visible'){
       if(plannerReady && await ensurePlannerEffectiveDay()){
         render();
