@@ -764,6 +764,32 @@
   .planner-days{display:flex;gap:8px;margin:0 0 8px;}
   .planner-days button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#FFF7FA;color:var(--ink-soft);font:700 14px 'Noto Sans TC',sans-serif;cursor:pointer;}
   .planner-days button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .planner-actionbar{display:flex;gap:8px;margin-bottom:10px;}
+  .planner-actionbar #plannerChooseSourceBtn{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .planner-sheet{padding:0;border:1px solid var(--line);border-radius:18px;width:min(520px,calc(100vw - 24px));max-height:85vh;max-height:85dvh;background:#FFFAFC;color:var(--ink);box-shadow:0 16px 60px #49273533;}
+  .planner-sheet::backdrop{background:rgba(35,20,29,.4);}
+  .planner-sheet{touch-action:manipulation;}
+  .planner-sheet-inner{padding:16px;}
+  .planner-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+  .planner-sheet-head h3{font-size:17px;margin:0;}
+  .planner-sheet .planner-source-tools{position:sticky;top:0;background:#FFFAFC;padding-bottom:8px;z-index:2;}
+  .planner-sheet .planner-palette{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .planner-sheet-note{font-size:12px;line-height:1.5;color:var(--ink-soft);margin:0 0 12px;}
+  .planner-overview{margin-top:10px;}
+  .planner-overview > details{margin:0 0 6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#FFFDFE;}
+  .planner-overview > details > summary{min-height:44px;line-height:1.5;display:list-item;padding:12px 0;font-size:12px;font-weight:700;cursor:pointer;}
+  .planner-overview .planner-ratio{border:0;box-shadow:none;margin:0;padding:0 0 12px;background:transparent;}
+  .planner-overview .planner-gaps-list{padding-bottom:10px;}
+  .planner-overview .planner-ratio-item{border:0;border-radius:0;padding:6px 0;background:transparent;}
+  .planner-overview .planner-ratio-list{gap:0 14px;}
+  .planner-overview .planner-ratio-mini{display:none;}
+  @media(max-width:480px){
+    .planner-sheet{margin:auto auto 0;width:100%;max-width:100%;border-radius:18px 18px 0 0;border-bottom:0;}
+    .planner-sheet-inner{padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));}
+    .planner-heading .sub{display:none;}
+    .planner-heading h2{font-size:17px;}
+    .planner-date{font-size:10px;}
+  }
   .planner-day-note{font-size:11px;line-height:1.5;color:var(--ink-soft);margin-bottom:12px;}
   #plannerCopyTodayBtn[hidden]{display:none;}
   .planner-range{
@@ -1123,14 +1149,43 @@
         <button id="plannerTodayBtn" aria-pressed="true">今天</button>
         <button id="plannerTomorrowBtn" aria-pressed="false">明天</button>
       </div>
-      <div class="planner-day-note" id="plannerDayNote">每天凌晨 4 點換日，預排的明天會自動接成今天。</div>
+      <div class="planner-actionbar">
+        <button class="planner-mini-btn primary" id="plannerChooseSourceBtn">＋ 選活動</button>
+        <button class="planner-mini-btn" id="plannerOptionsBtn">設定 ⋯</button>
+      </div>
+      <div class="planner-hint" id="plannerHint">選活動後，點空白時段加入半小時。</div>
+      <div class="planner-scroll" id="plannerScroll">
+        <div class="planner-resize-status" id="plannerResizeStatus" role="status" hidden></div>
+        <div class="planner-timeline" id="plannerTimeline"></div>
+      </div>
+      <div class="planner-overview">
+        <div class="planner-ratio" id="plannerRatio"></div>
+      </div>
+    </div>
+  </section>
 
+  <button class="planner-mobile-toggle" id="plannerMobileToggle" aria-expanded="false" aria-controls="plannerTimeline">✎ 編輯時間表</button>
+
+  <dialog class="planner-sheet" id="plannerSourceSheet" aria-labelledby="plannerSourceSheetTitle">
+    <div class="planner-sheet-inner">
+      <div class="planner-sheet-head"><h3 id="plannerSourceSheetTitle">選擇活動</h3><button class="planner-mini-btn" id="plannerCloseSourceBtn" autofocus>關閉</button></div>
+      <p class="planner-sheet-note" id="plannerPickerNote">選好活動後，點時間表空白處放入半小時。</p>
+      <div class="planner-source-tools">
+        <input id="plannerSourceSearch" type="search" placeholder="搜尋活動" aria-label="搜尋活動">
+        <select id="plannerSourceFilter" aria-label="篩選活動分類"><option value="all">全部分類</option></select>
+      </div>
+      <div class="planner-palette" id="plannerPalette"></div>
+    </div>
+  </dialog>
+  <dialog class="planner-sheet" id="plannerOptionsSheet" aria-labelledby="plannerOptionsTitle">
+    <div class="planner-sheet-inner">
+      <div class="planner-sheet-head"><h3 id="plannerOptionsTitle">時間表設定</h3><button class="planner-mini-btn" id="plannerCloseOptionsBtn" autofocus>關閉</button></div>
+      <div class="planner-day-note" id="plannerDayNote">每天凌晨 4 點換日，預排的明天會自動接成今天。</div>
       <div class="planner-range">
         <label>開始時間<select id="plannerStartSelect"></select></label>
         <label>結束時間<select id="plannerEndSelect"></select></label>
         <button class="planner-mini-btn primary" id="plannerApplyRangeBtn">套用時間範圍</button>
       </div>
-
       <div class="planner-tools">
         <button class="planner-mini-btn" id="plannerApplyLastBtn">套用上次配置</button>
         <button class="planner-mini-btn" id="plannerCopyTodayBtn" hidden>複製今天的安排</button>
@@ -1139,31 +1194,13 @@
         <button class="planner-mini-btn" id="plannerManageMiscBtn">管理雜項</button>
         <button class="planner-mini-btn" id="plannerManageCategoriesBtn">管理分類</button>
       </div>
-
-      <div class="planner-palette-head">
-        <strong>色塊素材</strong>
-        <span class="sub">選活動 → 點空檔 → 拉長時間</span>
-      </div>
-      <div class="planner-source-tools">
-        <input id="plannerSourceSearch" type="search" placeholder="找活動，例如：閱讀" aria-label="搜尋活動">
-        <select id="plannerSourceFilter" aria-label="篩選活動分類"><option value="all">全部分類</option></select>
-      </div>
-      <div class="planner-palette" id="plannerPalette"></div>
-      <div class="planner-hint" id="plannerHint">先選素材，再點空白時段加入。點選活動後，拖曳右下角 ↕ 調整長度，或按刪除。</div>
-      <div class="planner-ratio" id="plannerRatio"></div>
-      <details class="planner-gaps" id="plannerGaps" open>
+      <details class="planner-gaps" id="plannerGaps">
         <summary id="plannerGapsSummary">可安排的空白時段</summary>
         <div class="planner-gap-note" id="plannerGapsNote"></div>
         <div class="planner-gaps-list" id="plannerGapsList"></div>
       </details>
-      <div class="planner-scroll" id="plannerScroll">
-        <div class="planner-resize-status" id="plannerResizeStatus" role="status" hidden></div>
-        <div class="planner-timeline" id="plannerTimeline"></div>
-      </div>
     </div>
-  </section>
-
-  <button class="planner-mobile-toggle" id="plannerMobileToggle" aria-expanded="false" aria-controls="plannerTimeline">✎ 編輯時間表</button>
+  </dialog>
 
   <div class="tabs">
     <button class="tab-btn active" id="tabCheckinBtn">📅 簽到</button>
@@ -2495,6 +2532,41 @@
 
   function plannerSourceByKey(key){ return plannerSources().find(s => s.key === key); }
 
+  function enterPlannerEditing(){
+    if(plannerIsMobile()) plannerMobileEditing = true;
+    plannerMobileNeedsFocus = false;
+    renderPlanner();
+  }
+
+  function openPlannerSourceSheet(){
+    if(plannerResizeState) return;
+    enterPlannerEditing();
+    const sheet = document.getElementById('plannerSourceSheet');
+    document.getElementById('plannerOptionsSheet').close();
+    document.getElementById('plannerPickerNote').textContent = `選好活動後，點${plannerDayWord()}時間表的空白處放入半小時。`;
+    renderPlannerPalette();
+    if(!sheet.open) sheet.showModal();
+  }
+
+  function updatePlannerActivityButton(){
+    const source = plannerSourceByKey(plannerSelectedSourceKey);
+    const button = document.getElementById('plannerChooseSourceBtn');
+    button.textContent = source ? `${source.icon} ${source.name}　⌄` : '＋ 選活動';
+    button.setAttribute('aria-label', source ? `目前活動：${source.name}，點此更換` : '選擇要安排的活動');
+  }
+
+  document.getElementById('plannerChooseSourceBtn').addEventListener('click', openPlannerSourceSheet);
+  document.getElementById('plannerCloseSourceBtn').addEventListener('click', () => document.getElementById('plannerSourceSheet').close());
+  document.getElementById('plannerOptionsBtn').addEventListener('click', () => {
+    if(plannerResizeState) return;
+    enterPlannerEditing();
+    document.getElementById('plannerOptionsSheet').showModal();
+  });
+  document.getElementById('plannerCloseOptionsBtn').addEventListener('click', () => document.getElementById('plannerOptionsSheet').close());
+  ['plannerManageMiscBtn','plannerManageCategoriesBtn'].forEach(id => {
+    document.getElementById(id).addEventListener('click', () => document.getElementById('plannerOptionsSheet').close(), true);
+  });
+
   function renderPlannerPalette(){
     const palette = document.getElementById('plannerPalette');
     const filter = document.getElementById('plannerSourceFilter');
@@ -2518,9 +2590,10 @@
     palette.querySelectorAll('[data-planner-source]').forEach(button => {
       button.addEventListener('click', () => {
         const key = button.getAttribute('data-planner-source');
-        plannerSelectedSourceKey = plannerSelectedSourceKey === key ? null : key;
+        plannerSelectedSourceKey = key;
         plannerSelectedBlockId = null;
         plannerSwapMode = false;
+        document.getElementById('plannerSourceSheet').close();
         renderPlanner();
       });
     });
@@ -2554,10 +2627,10 @@
     list.querySelectorAll('[data-gap-start]').forEach(button => button.addEventListener('click', async () => {
       const start = Number(button.getAttribute('data-gap-start'));
       if(!plannerIsMobileCompact() && !plannerSelectedSourceKey){
-        document.getElementById('plannerSourceSearch').scrollIntoView({behavior:'smooth',block:'center'});
-        document.getElementById('plannerHint').textContent = '先點選一個活動，再點空檔即可放入半小時。';
+        openPlannerSourceSheet();
         return;
       }
+      document.getElementById('plannerOptionsSheet').close();
       if(!plannerIsMobileCompact()) await addPlannerBlock(start);
       const scroll = document.getElementById('plannerScroll');
       scroll.scrollTop = Math.max(0, (start-plannerDay.start)/30*PLANNER_SLOT_PX);
@@ -2781,14 +2854,15 @@
     });
 
     const hint = document.getElementById('plannerHint');
+    updatePlannerActivityButton();
     if(plannerSelectedSourceKey){
       const source = plannerSourceByKey(plannerSelectedSourceKey);
-      hint.textContent = source ? `已選擇「${source.name}」；現在點一個空白時段即可加入，可連續加入多次。` : '';
+      hint.textContent = source ? '點空白處放入半小時，再拖曳 ↕ 拉長。' : '';
     } else if(plannerSelectedBlockId){
       const block = plannerDay.blocks.find(b => b.id === plannerSelectedBlockId);
-      hint.textContent = block ? `已選擇「${block.name}」；拖曳右下角 ↕ 調整長度，或按色塊內的刪除。再點一次可取消選取。` : '';
+      hint.textContent = block ? '拖曳 ↕ 調整長度；色塊內可刪除。' : '';
     } else {
-      hint.textContent = '先選素材，再點空白時段加入。點選活動後，拖曳右下角 ↕ 調整長度，或按刪除。';
+      hint.textContent = '先按「選活動」，再點時間軸的空白處。';
     }
     renderPlannerRatio();
     renderPlannerGaps();
@@ -2804,7 +2878,7 @@
   async function addPlannerBlock(start){
     if(plannerIsMobileCompact() || Date.now() < plannerIgnoreClickUntil) return;
     if(!plannerSelectedSourceKey){
-      document.getElementById('plannerHint').textContent = '請先從上方素材區選一個色塊。';
+      openPlannerSourceSheet();
       return;
     }
     if(!plannerCanPlace(start, 30, null)){
