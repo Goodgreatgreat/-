@@ -1093,7 +1093,7 @@
       <div class="eyebrow">DAILY CHECK-IN PASSBOOK</div>
       <h1>好棒棒的簽到存摺</h1>
       <div class="reset-note-row">
-        <span class="reset-note" id="resetNoteText">每日凌晨 4:00 結算前一日狀況，未簽到將自動扣款</span>
+        <span class="reset-note" id="resetNoteText">每天預設完成並累積獎勵，只有標記「沒做到」才扣款；凌晨 4 點換日</span>
         <button class="edit-note-btn" id="editNoteBtn" title="編輯這段文字">✎</button>
       </div>
       <div class="stats">
@@ -1106,11 +1106,11 @@
           <div class="stat-value" id="availableMoney">$0</div>
         </div>
         <div class="stat-block">
-          <div class="stat-label">今日已簽到</div>
+          <div class="stat-label">今日完成</div>
           <div class="stat-value small" id="todayCount">0 / 0</div>
         </div>
         <div class="stat-block">
-          <div class="stat-label">累計簽到次數</div>
+          <div class="stat-label">累計完成次數</div>
           <div class="stat-value small" id="totalCheckins">0</div>
         </div>
         <div class="stat-block">
@@ -1211,7 +1211,7 @@
     <div class="section-title">
       <div>
         <h2>簽到項目</h2>
-        <div class="sub">每個項目每天只能簽到一次，已簽到可點按鈕取消</div>
+        <div class="sub">每天預設完成，獎勵與次數自動累積；只有沒做到時才需要標記</div>
       </div>
       <button class="add-btn" id="openAddBtn">＋ 新增項目</button>
     </div>
@@ -1222,7 +1222,7 @@
       <div class="section-title">
         <div>
           <h2>月曆紀錄</h2>
-          <div class="sub">點任一天可補簽過去或取消當天的簽到</div>
+          <div class="sub">點日期可更正完成狀態；更新前的紀錄保留原本補簽規則</div>
         </div>
       </div>
       <div class="cal-card">
@@ -1245,7 +1245,7 @@
         </div>
         <div id="calBody"></div>
         <div class="cal-legend">
-          <span><span class="legend-dot" style="background:var(--primary)"></span>當日簽到</span>
+          <span><span class="legend-dot" style="background:var(--primary)"></span>當日完成</span>
           <span><span class="legend-dot" style="border:1.5px dashed var(--primary); background:#fff;"></span>補簽（不計積點）</span>
         </div>
       </div>
@@ -1328,7 +1328,7 @@
     <div class="ledger-card" id="ledgerBody"></div>
   </div>
 
-  <footer class="note">資料會自動儲存在你的裝置／帳號中，重新整理或更新頁面也不會消失。更改金額規則只會影響未來，不會改動已累積的金額。補簽不會增加獎勵金或里程碑次數；若先前有漏簽扣款，只會撤銷該筆扣款。</footer>
+  <footer class="note">每天預設完成，未開啟網頁的日子會在下次開啟時補計收入與次數，不會自動扣款。標記「沒做到」會撤回該日獎勵與次數並扣款，里程碑會同步調整。新規則從更新後首次開啟當天起生效；過去帳目保留。金額規則只套用尚未計入的日子。資料儲存在目前裝置／帳號。</footer>
 </div>
 
 <!-- Add/Edit item modal -->
@@ -1350,7 +1350,7 @@
       </div>
     </div>
     <div class="field">
-      <label for="fPer">每次簽到獲得金額（元）</label>
+      <label for="fPer">每天預設完成獲得金額（元）</label>
       <input type="number" id="fPer" placeholder="例如：5" min="0" step="0.1">
     </div>
     <div class="field-row">
@@ -1365,7 +1365,7 @@
     </div>
     <div class="field-hint">簽到格子數量會隨「每滿幾次」自動調整，並在格子下方標示日期。</div>
     <div class="field">
-      <label for="fPenalty">未簽到扣款金額（元）</label>
+      <label for="fPenalty">標記「沒做到」的扣款金額（元）</label>
       <input type="number" id="fPenalty" placeholder="例如：3（留空或0表示不扣款）" min="0" step="0.1">
     </div>
     <div class="field-hint">這裡的規則只會套用在「之後」發生的簽到／扣款，已經累積的金額不會被改動。</div>
@@ -1660,8 +1660,8 @@
   const ICON_ROTATION = ['💧','📘','💪','✨','🎯','🌙','🍀','🎨'];
   const COLOR_ROTATION = ['#A6C2F2','#C9A6F2','#F2C49A','#F2A6C6','#A6E0CB','#F2E2A6','#A6D8F2','#E3B6F2'];
   const TYPE_LABELS = {
-    checkin:'簽到收入', milestone:'里程碑獎金', penalty:'未簽到扣款',
-    refund_penalty:'補簽退款', opening_balance:'期初餘額轉入', redemption:'兌換禮品'
+    checkin:'完成收入', milestone:'里程碑獎金', penalty:'未完成扣款',
+    refund_penalty:'撤銷扣款', completion_adjustment:'完成狀態調整', opening_balance:'期初餘額轉入', redemption:'兌換禮品'
   };
 
   // ---- storage abstraction: Claude's secure storage when available,
@@ -1800,6 +1800,13 @@
       monthlyMissStats = (msRes && msRes.value) ? JSON.parse(msRes.value) : {};
     } catch(e){ monthlyMissStats = {}; }
 
+    if(items.some(item => !item.autoCompletion)){
+      const backupKey = 'checkin-passbook-before-default-complete-v1';
+      if(!(await storageGet(backupKey)) && !(await storageSet(backupKey,JSON.stringify({items,transactions,monthlyMissStats})))){
+        alert('舊帳目備份未能儲存，尚未啟用新規則。請先確認瀏覽器儲存空間，再重新開啟。');
+        return;
+      }
+    }
     const settlement = settleAll(eff);
 
     await saveData();
@@ -1849,88 +1856,145 @@
     };
   }
 
-  // Global settlement: walks every unsettled day across all items in
-  // chronological order so the daily/weekly deduction caps can be applied
-  // across items, not just per item. Every missed day is recorded (and a
-  // transaction logged) even when the cap reduces the actual deduction to
-  // zero, so nothing that "should" have been deducted goes unrecorded.
-  // Also collects a per-date summary of exactly which items were missed and
-  // how much was actually deducted that day, so the UI can show a clear
-  // "today's missed items + today's total deduction" summary.
-  function settleAll(effectiveToday){
-    if(items.length === 0) return { changed:false, events:[] };
+  // New rules begin per item on its first load in this version. Each day's
+  // rates are frozen; corrections replay only the new-era milestone progress.
+  function completionMoney(value){ return Math.round((Number(value) || 0) * 100) / 100; }
 
-    let minDate = items[0].lastSettledDate;
-    items.forEach(it => { if(it.lastSettledDate < minDate) minDate = it.lastSettledDate; });
-
-    let changed = false;
-    let cursor = addDaysStr(minDate, 1);
-    let guard = 0;
-    const weeklyTotals = {};
-    const eventsByDate = {};
-
-    function ensureWeekSeeded(ws){
-      if(weeklyTotals[ws] !== undefined) return;
-      let sum = 0;
-      items.forEach(it => {
-        it.missed.forEach(m => { if(getWeekStart(m.date) === ws) sum += (m.penaltyAmount || 0); });
-      });
-      weeklyTotals[ws] = sum;
+  function initializeDefaultCompletion(item, date){
+    if(item.autoCompletion) return;
+    const alreadyDone = item.checkins.includes(date);
+    const threshold = Math.max(0, Number(item.milestoneCount) || 0);
+    const todayTx = transactions.filter(t => t.itemId === item.id && t.date === date);
+    const baseTx = todayTx.filter(t => t.type === 'checkin');
+    const bonusTx = todayTx.filter(t => t.type === 'milestone');
+    const priorBonus = alreadyDone && (bonusTx.length > 0 || (threshold > 0 && item.cycleProgress === 0));
+    const seedProgress = alreadyDone
+      ? (priorBonus ? Math.max(0, threshold - 1) : Math.max(0, (item.cycleProgress || 0) - 1))
+      : (item.cycleProgress || 0);
+    item.autoCompletion = { startDate:date, lastDate:addDaysStr(date,-1), seedProgress, days:{} };
+    if(alreadyDone){
+      const base = baseTx.length ? baseTx.reduce((sum,t) => sum + t.amount,0) : (Number(item.perCheckin) || 0);
+      const bonus = bonusTx.length ? bonusTx.reduce((sum,t) => sum + t.amount,0) : (priorBonus ? Number(item.milestoneBonus) || 0 : 0);
+      item.autoCompletion.days[date] = {
+        completed:true, rate:base, threshold, bonus:priorBonus ? bonus : Number(item.milestoneBonus) || 0,
+        penalty:Number(item.penaltyPerMiss) || 0, baseCredit:base, bonusCredit:bonus
+      };
     }
+  }
 
-    while(cursor < effectiveToday && guard < 3650){
-      const ws = getWeekStart(cursor);
-      ensureWeekSeeded(ws);
-      let dayTotal = 0;
-      items.forEach(it => { it.missed.forEach(m => { if(m.date === cursor) dayTotal += (m.penaltyAmount || 0); }); });
-
-      items.forEach(item => {
-        if(cursor <= item.lastSettledDate) return; // this day predates the item / already settled
-        const tracked = item.checkins.includes(cursor) || item.makeup.includes(cursor) || item.missed.some(m => m.date === cursor);
-        if(tracked) return;
-
-        const nominal = Number(item.penaltyPerMiss) || 0;
-        let actual = nominal;
-        if(dailyCap > 0) actual = Math.min(actual, Math.max(0, dailyCap - dayTotal));
-        if(weeklyCap > 0) actual = Math.min(actual, Math.max(0, weeklyCap - weeklyTotals[ws]));
-        actual = Math.max(0, actual);
-        const capped = actual < nominal;
-
-        item.missed.push({ date: cursor, penaltyAmount: actual, nominalAmount: nominal, refunded: false });
-        bumpMonthlyStat(item, cursor);
-
-        if(!eventsByDate[cursor]) eventsByDate[cursor] = { date: cursor, misses: [], total: 0 };
-        eventsByDate[cursor].misses.push({ name: item.name, icon: item.icon, color: item.color, actual, nominal, capped });
-
-        if(nominal > 0){
-          item.penaltyTotal = (Number(item.penaltyTotal) || 0) + actual;
-          let note;
-          if(actual <= 0){
-            note = `未簽到，本應扣 ${fmtMoney(nominal).replace('-','')}，因已達扣款上限故未扣款`;
-          } else if(capped){
-            note = `未簽到扣款（本應扣 ${fmtMoney(nominal).replace('-','')}，因上限僅扣 ${fmtMoney(actual).replace('-','')}）`;
-          } else {
-            note = '未簽到扣款';
-          }
-          pushTransaction(item, cursor, 'penalty', -actual, note, nominal);
-          eventsByDate[cursor].total += actual;
-        }
-        dayTotal += actual;
-        weeklyTotals[ws] += actual;
-        changed = true;
-      });
-
-      cursor = addDaysStr(cursor, 1);
-      guard++;
-    }
-
-    const target = addDaysStr(effectiveToday, -1);
-    items.forEach(it => {
-      if(it.lastSettledDate < target){ it.lastSettledDate = target; changed = true; }
+  function reconcileDefaultCompletion(item){
+    const state = item.autoCompletion;
+    let progress = state.seedProgress;
+    const managedDates = new Set(Object.keys(state.days));
+    const completedDates = [];
+    Object.keys(state.days).sort().forEach(date => {
+      const day = state.days[date];
+      let base = 0, bonus = 0;
+      if(day.completed){
+        base = day.rate;
+        completedDates.push(date);
+        progress++;
+        if(day.threshold > 0 && progress >= day.threshold){ progress = 0; bonus = day.bonus; }
+      }
+      const baseDelta = completionMoney(base - day.baseCredit);
+      const bonusDelta = completionMoney(bonus - day.bonusCredit);
+      if(baseDelta){
+        item.incomeTotal = completionMoney((Number(item.incomeTotal) || 0) + baseDelta);
+        pushTransaction(item,date,baseDelta > 0 ? 'checkin' : 'completion_adjustment',baseDelta,
+          baseDelta > 0 ? '預設完成獎勵' : '標記沒做到，撤回當日獎勵');
+      }
+      if(bonusDelta){
+        item.incomeTotal = completionMoney((Number(item.incomeTotal) || 0) + bonusDelta);
+        pushTransaction(item,date,bonusDelta > 0 ? 'milestone' : 'completion_adjustment',bonusDelta,
+          bonusDelta > 0 ? '完成次數達標，里程碑獎金' : '完成次數更正，調整里程碑獎金');
+      }
+      day.baseCredit = base;
+      day.bonusCredit = bonus;
     });
+    item.checkins = item.checkins.filter(date => !managedDates.has(date)).concat(completedDates).sort();
+    item.cycleProgress = progress;
+  }
 
-    const events = Object.keys(eventsByDate).sort().map(d => eventsByDate[d]);
-    return { changed, events };
+  function settleAll(effectiveToday){
+    let changed = false;
+    items.forEach(item => {
+      initializeDefaultCompletion(item,effectiveToday);
+      const state = item.autoCompletion;
+      let itemChanged = false;
+      let date = addDaysStr(state.lastDate,1);
+      while(date <= effectiveToday){
+        if(!state.days[date]){
+          state.days[date] = {
+            completed:!item.missed.some(m => m.date === date && !m.refunded) && !item.makeup.includes(date),
+            rate:Number(item.perCheckin) || 0,
+            threshold:Math.max(0, Number(item.milestoneCount) || 0),
+            bonus:Number(item.milestoneBonus) || 0,
+            penalty:Number(item.penaltyPerMiss) || 0,
+            baseCredit:0, bonusCredit:0
+          };
+        }
+        state.lastDate = date;
+        date = addDaysStr(date,1);
+        changed = true;
+        itemChanged = true;
+      }
+      if(itemChanged) reconcileDefaultCompletion(item);
+    });
+    return { changed, events:[] };
+  }
+
+  function setDefaultCompletion(item,date,completed){
+    const day = item.autoCompletion && item.autoCompletion.days[date];
+    if(!day || day.completed === completed) return false;
+    let missed = item.missed.find(m => m.date === date);
+    if(!completed){
+      const nominal = Math.max(0,day.penalty);
+      let dayTotal = 0, weekTotal = 0;
+      const week = getWeekStart(date);
+      items.forEach(it => it.missed.forEach(m => {
+        if(m.refunded) return;
+        if(m.date === date) dayTotal += Number(m.penaltyAmount) || 0;
+        if(getWeekStart(m.date) === week) weekTotal += Number(m.penaltyAmount) || 0;
+      }));
+      let actual = nominal;
+      if(dailyCap > 0) actual = Math.min(actual,Math.max(0,dailyCap-dayTotal));
+      if(weeklyCap > 0) actual = Math.min(actual,Math.max(0,weeklyCap-weekTotal));
+      actual = completionMoney(actual);
+      if(!missed){ missed = {date}; item.missed.push(missed); }
+      Object.assign(missed,{penaltyAmount:actual,nominalAmount:nominal,refunded:false,manual:true});
+      item.penaltyTotal = completionMoney(item.penaltyTotal + actual);
+      pushTransaction(item,date,'penalty',-actual,'手動標記沒做到' + (actual < nominal ? '（已套用扣款上限）' : ''),nominal);
+      bumpMonthlyStat(item,date);
+    } else if(missed && !missed.refunded){
+      item.penaltyTotal = completionMoney(item.penaltyTotal - missed.penaltyAmount);
+      if(missed.penaltyAmount) pushTransaction(item,date,'refund_penalty',missed.penaltyAmount,'改回完成，退回扣款');
+      missed.refunded = true;
+      const stat = monthlyMissStats[date.slice(0,7)] && monthlyMissStats[date.slice(0,7)][item.id];
+      if(stat && missed.manual) stat.count = Math.max(0,stat.count-1);
+    }
+    item.makeup = item.makeup.filter(d => d !== date);
+    day.completed = completed;
+    reconcileDefaultCompletion(item);
+    return true;
+  }
+
+  let completionSaving = false;
+  async function toggleDefaultCompletion(id,date){
+    if(completionSaving) return;
+    const item = items.find(i => i.id === id);
+    if(!item || date > getEffectiveDateStr(new Date())) return;
+    settleAll(getEffectiveDateStr(new Date()));
+    const day = item.autoCompletion.days[date];
+    if(!day) return;
+    if(day.completed && !confirm('確定標記「沒做到」嗎？將撤回這天的完成獎勵與次數，再依規則扣款。可隨時改回完成。')) return;
+    completionSaving = true;
+    try{
+      setDefaultCompletion(item,date,!day.completed);
+      await saveAll();
+      await storageSet(MONTHLY_STATS_KEY,JSON.stringify(monthlyMissStats));
+      render(); renderCalendar(); renderLedger();
+      if(currentDayDate === date) openDayModal(date);
+    } finally { completionSaving = false; }
   }
 
   async function saveData(){ await storageSet(STORAGE_KEY, JSON.stringify(items)); }
@@ -2010,16 +2074,15 @@
     openButton.textContent = reminderSettings.enabled
       ? `⏰ 每日提醒：${reminderSettings.time}` : '⏰ 每日提醒：關閉';
     const effectiveToday = getEffectiveDateStr(new Date());
-    const pending = items.filter(item => !item.checkins.includes(effectiveToday)).length;
     const [hour, minute] = reminderSettings.time.split(':').map(Number);
     const [year, month, day] = effectiveToday.split('-').map(Number);
     const dueAt = new Date(year, month - 1, day + (hour < 4 ? 1 : 0), hour, minute);
-    const show = reminderSettings.enabled && pending > 0 &&
+    const show = reminderSettings.enabled && items.length > 0 &&
       reminderSettings.dismissedDate !== effectiveToday && new Date() >= dueAt;
     banner.classList.toggle('visible', show);
     if(show){
       document.getElementById('reminderMessage').textContent =
-        `今天還有 ${pending} 個項目未簽到。有空再看看就好，不需要趕。`;
+        '今天預設都有完成。有沒做到的項目再標記即可，不用逐項簽到。';
     }
   }
 
@@ -2156,7 +2219,7 @@
         ? `每滿 ${ms} 次 +${item.milestoneBonus} 元獎金`
         : '無里程碑獎金';
       const penaltyText = (Number(item.penaltyPerMiss) > 0)
-        ? `・未簽到扣 ${item.penaltyPerMiss} 元`
+        ? `・沒做到扣 ${item.penaltyPerMiss} 元`
         : '';
 
       el.innerHTML = `
@@ -2185,7 +2248,7 @@
         </div>
         <div class="item-bottom">
           <button class="checkin-btn ${doneToday ? 'is-done' : ''}" data-checkin="${item.id}">
-            ${doneToday ? '👍 已簽到（點此取消）' : '今日簽到'}
+            ${doneToday ? '✓ 預設完成 · 標記沒做到' : '✗ 沒做到 · 改回完成'}
           </button>
         </div>
       `;
@@ -2209,13 +2272,8 @@
     list.querySelectorAll('[data-checkin]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-checkin');
-        const item = items.find(i => i.id === id);
         const eff = getEffectiveDateStr(new Date());
-        if(item && item.checkins.includes(eff)){
-          undoCheckin(id, eff);
-        } else {
-          doCheckin(id, btn);
-        }
+        toggleDefaultCompletion(id, eff);
       });
     });
     list.querySelectorAll('[data-edit]').forEach(btn => {
@@ -3257,7 +3315,10 @@
   document.addEventListener('visibilitychange', async () => {
     if(document.visibilityState !== 'visible' && plannerResizeState) await endPlannerResize(null, true);
     if(document.visibilityState === 'visible'){
-      if(plannerReady && await ensurePlannerEffectiveDay()){
+      const completionChanged = plannerReady && settleAll(getEffectiveDateStr(new Date())).changed;
+      if(completionChanged) await saveAll();
+      const plannerChanged = plannerReady && await ensurePlannerEffectiveDay();
+      if(completionChanged || plannerChanged){
         render();
         renderCalendar();
         renderLedger();
@@ -3266,7 +3327,10 @@
     }
   });
   setInterval(async () => {
-    if(plannerReady && await ensurePlannerEffectiveDay()){
+    const completionChanged = plannerReady && settleAll(getEffectiveDateStr(new Date())).changed;
+    if(completionChanged) await saveAll();
+    const plannerChanged = plannerReady && await ensurePlannerEffectiveDay();
+    if(completionChanged || plannerChanged){
       render();
       renderCalendar();
       renderLedger();
@@ -3425,8 +3489,8 @@
 
     let curRows = '', lastRows = '';
     items.forEach(it => {
-      const c1 = it.missed.filter(m => m.date >= curStart && m.date <= curEnd).length;
-      const c2 = it.missed.filter(m => m.date >= lastStart && m.date <= lastEnd).length;
+      const c1 = it.missed.filter(m => (!m.manual || !m.refunded) && m.date >= curStart && m.date <= curEnd).length;
+      const c2 = it.missed.filter(m => (!m.manual || !m.refunded) && m.date >= lastStart && m.date <= lastEnd).length;
       if(c1 > 0) curRows += statRowHtml(it, c1);
       if(c2 > 0) lastRows += statRowHtml(it, c2);
     });
@@ -3452,12 +3516,12 @@
     if(!body) return;
     const ym = `${statMonthYear}-${String(statMonthMonth + 1).padStart(2,'0')}`;
     const data = monthlyMissStats[ym];
-    if(!data || Object.keys(data).length === 0){
+    if(!data || !Object.values(data).some(entry => entry.count > 0)){
       body.innerHTML = '<div class="stat-empty">這個月沒有缺漏紀錄</div>';
       return;
     }
     let html = '';
-    Object.values(data).sort((a,b) => b.count - a.count).forEach(d => {
+    Object.values(data).filter(d => d.count > 0).sort((a,b) => b.count - a.count).forEach(d => {
       html += `<div class="stat-item-row">
           <span class="cal-swatch" style="background:${d.color}">${escapeHtml(d.icon)}</span>
           <span class="stat-item-name">${escapeHtml(d.name)}</span>
@@ -3486,6 +3550,12 @@
   function dayStatus(item, dateStr, effectiveToday){
     if(dateStr > effectiveToday){
       return { label: '尚未到這天', action: null };
+    }
+    const automatic = item.autoCompletion && item.autoCompletion.days[dateStr];
+    if(automatic){
+      return automatic.completed
+        ? {label:'✅ 預設完成（已計入獎勵及次數）',action:'defaultToggle',actionLabel:'標記沒做到'}
+        : {label:'✗ 已標記沒做到（未計入完成獎勵及次數）',action:'defaultToggle',actionLabel:'改回完成・退回扣款'};
     }
     if(item.checkins.includes(dateStr)){
       return { label: dateStr === effectiveToday ? '✅ 今日已簽到（計入積點）' : '✅ 當日已簽到（計入積點）', action: 'undo', actionLabel: '取消簽到' };
@@ -3523,7 +3593,7 @@
     if(missedCount > 0){
       const summaryEl = document.createElement('div');
       summaryEl.style.cssText = 'background:#FFF1F5;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;';
-      summaryEl.innerHTML = `<strong style="color:var(--penalty);">本日共 ${missedCount} 項未簽到</strong>，本日合計扣款
+      summaryEl.innerHTML = `<strong style="color:var(--penalty);">本日共 ${missedCount} 項未完成</strong>，本日合計扣款
         <strong style="color:var(--penalty);font-family:'JetBrains Mono',monospace;">-${fmtMoney(missedTotal).replace('-','').replace('$','$')}</strong>`;
       dayModalList.appendChild(summaryEl);
     }
@@ -3556,7 +3626,8 @@
       btn.addEventListener('click', () => {
         const act = btn.getAttribute('data-act');
         const itemId = btn.getAttribute('data-item');
-        if(act === 'checkin') doCheckin(itemId, null, dateStr);
+        if(act === 'defaultToggle') toggleDefaultCompletion(itemId,dateStr);
+        else if(act === 'checkin') doCheckin(itemId, null, dateStr);
         else if(act === 'undo') undoCheckin(itemId, dateStr);
         else if(act === 'makeup') addMakeup(itemId, dateStr);
         else if(act === 'removeMakeup') removeMakeup(itemId, dateStr);
@@ -3933,6 +4004,8 @@
     sorted.forEach(t => {
       const cls = t.amount > 0 ? 'amt-pos' : (t.amount < 0 ? 'amt-neg' : '');
       const typeLabel = TYPE_LABELS[t.type] || t.type;
+      const owner = items.find(item => item.id === t.itemId);
+      const managedCompletion = owner && owner.autoCompletion && owner.autoCompletion.days[t.date];
       let extra = '';
       if(t.type === 'penalty' && t.nominalAmount !== undefined && t.nominalAmount > Math.abs(t.amount)){
         extra = t.amount === 0
@@ -3947,12 +4020,13 @@
           <div class="day-modal-text">
             <div class="day-modal-name">${escapeHtml(t.itemName)} <span style="font-weight:400;color:var(--ink-soft);font-size:11px;">・${typeLabel}</span></div>
             ${t.note ? `<div class="day-modal-status">${escapeHtml(t.note)}</div>` : ''}
+            ${managedCompletion ? '<div class="day-modal-status">由完成狀態計算，可至月曆更正</div>' : ''}
             ${extra}
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="ledger-amt ${cls}" style="font-size:14px;">${fmtSigned(t.amount)}</div>
-          ${t.type === 'redemption' ? '' : `<button class="ledger-del-btn" data-del="${t.id}" title="刪除這筆紀錄">🗑</button>`}
+          ${t.type === 'redemption' || managedCompletion ? '' : `<button class="ledger-del-btn" data-del="${t.id}" title="刪除這筆紀錄">🗑</button>`}
         </div>
       `;
       list.appendChild(row);
@@ -3987,6 +4061,11 @@
     const idx = transactions.findIndex(t => t.id === txId);
     if(idx === -1) return;
     const tx = transactions[idx];
+    const owner = items.find(item => item.id === tx.itemId);
+    if(owner && owner.autoCompletion && owner.autoCompletion.days[tx.date]){
+      alert('這筆紀錄由完成狀態自動計算，請到月曆更正該日完成狀態。');
+      return;
+    }
     if(tx.amount){
       const item = items.find(i => i.id === tx.itemId);
       if(item){
@@ -4083,11 +4162,12 @@
 
   // ---------- Subtitle note (editable text under the title) ----------
   const NOTE_KEY = 'checkin-passbook-note';
-  const DEFAULT_NOTE = '每日凌晨 4:00 結算前一日狀況，未簽到將自動扣款';
+  const DEFAULT_NOTE = '每天預設完成並累積獎勵，只有標記「沒做到」才扣款；凌晨 4 點換日';
   let coverNote = DEFAULT_NOTE;
   async function loadNote(){
     const r = await storageGet(NOTE_KEY);
     coverNote = (r && r.value) ? r.value : DEFAULT_NOTE;
+    if(coverNote === '每日凌晨 4:00 結算前一日狀況，未簽到將自動扣款') coverNote = DEFAULT_NOTE;
     document.getElementById('resetNoteText').textContent = coverNote;
   }
   async function saveNote(){ await storageSet(NOTE_KEY, coverNote); }
@@ -4210,6 +4290,7 @@
     const mCount = fMilestoneCount.value ? parseInt(fMilestoneCount.value, 10) : null;
     const mBonus = fMilestoneBonus.value ? parseFloat(fMilestoneBonus.value) : null;
     const penalty = fPenalty.value ? parseFloat(fPenalty.value) : 0;
+    settleAll(getEffectiveDateStr(new Date()));
 
     if(editingId){
       // editing only changes future-facing rules; incomeTotal/penaltyTotal / history untouched
@@ -4235,7 +4316,8 @@
       calSelected.push(newItem.id);
       await saveCalSelection();
     }
-    await saveData();
+    settleAll(getEffectiveDateStr(new Date()));
+    await saveAll();
     closeModal();
     render(); renderCalendar(); renderLedger();
   }
